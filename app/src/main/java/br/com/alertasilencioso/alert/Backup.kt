@@ -33,7 +33,19 @@ object Backup {
 
     private fun url(): String = BuildConfig.GATEWAY_URL.substringBeforeLast('/') + "/guardioes-backup"
 
+    /** Resposta crua do servidor: o código HTTP e o texto (null = sem conexão). */
+    private data class Resposta(val codigo: Int, val texto: String)
+
+    /** O servidor recusou a prova guardada (falta ou venceu): 401 com erro "sem_prova". */
+    internal fun provaRecusada(codigo: Int, texto: String?): Boolean =
+        codigo == 401 && texto.orEmpty().replace(" ", "").contains("\"erro\":\"sem_prova\"")
+
     private fun post(corpo: JSONObject): String? {
+        val r = postComCodigo(corpo) ?: return null
+        return if (r.codigo in 200..299) r.texto else null
+    }
+
+    private fun postComCodigo(corpo: JSONObject): Resposta? {
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(url()).openConnection() as HttpURLConnection).apply {
@@ -48,7 +60,8 @@ object Backup {
             val code = conn.responseCode
             val txt = (if (code in 200..299) conn.inputStream else conn.errorStream)
                 ?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code in 200..299) txt else { Log.w(TAG, "erro $code: $txt"); null }
+            if (code !in 200..299) Log.w(TAG, "erro $code: $txt")
+            Resposta(code, txt)
         } catch (e: Exception) {
             Log.w(TAG, "falha", e); null
         } finally {
@@ -78,8 +91,18 @@ object Backup {
             .put("prova", s.provaDoNumero)
             .put("resumo", resumo)
             .put("dados", JSONObject(dados))
-        val txt = post(corpo) ?: return false
-        return runCatching { JSONObject(txt).optBoolean("ok", false) }.getOrDefault(false)
+        val r = postComCodigo(corpo) ?: return false
+        if (provaRecusada(r.codigo, r.texto)) {
+            // Limpa a prova guardada: os Ajustes voltam a mostrar "Confirmar seu número".
+            // Só se ainda for a mesma (uma prova nova, recebida nesse meio tempo, fica).
+            val enviada = s.provaDoNumero
+            runCatching {
+                Repository.updateSettings { if (it.provaDoNumero == enviada) it.copy(provaDoNumero = "") else it }
+            }.onFailure { Log.w(TAG, "nao limpou a prova", it) }
+            return false
+        }
+        if (r.codigo !in 200..299) return false
+        return runCatching { JSONObject(r.texto).optBoolean("ok", false) }.getOrDefault(false)
     }
 
     /** Restaura: devolve os dados (JSON) se o código OTP conferir. */
