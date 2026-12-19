@@ -10,7 +10,7 @@
 // com erro 'limite' e os outros seguem. Se a cota não responder, o SMS sai (o SOS nunca para por ela).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { origemDoPedido, podeMandarAlerta, regrasDoAlerta } from './cota.ts'
+import { avisoDeCotaIndisponivel, origemDoPedido, podeMandarAlerta, regrasDoAlerta } from './cota.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -78,6 +78,7 @@ Deno.serve(async (req) => {
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE)
   const origem = origemDoPedido(req.headers)
   const resultados: unknown[] = []
+  const avisarCota = avisoDeCotaIndisponivel()
   for (const e of lista) {
     if (!e?.telefone || !e?.texto) {
       resultados.push({ telefone: e?.telefone ?? null, ok: false, erro: 'dados_incompletos' })
@@ -92,7 +93,7 @@ Deno.serve(async (req) => {
       cota = { data: null, error: err }
     }
     const decisao = podeMandarAlerta(cota.data, cota.error)
-    if (decisao.regra === 'cota_indisponivel') console.warn('smsos-alerta: cota sem resposta, SMS segue')
+    if (decisao.regra === 'cota_indisponivel') avisarCota(cota.error)
     if (!decisao.pode) {
       resultados.push({ telefone: e.telefone, ok: false, erro: 'limite', regra: decisao.regra })
       continue

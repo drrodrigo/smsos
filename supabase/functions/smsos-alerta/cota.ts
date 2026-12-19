@@ -82,3 +82,24 @@ export function podeMandarAlerta(data: unknown, error: unknown): { pode: boolean
   }
   return { pode: true }
 }
+
+/** Texto curto do erro da conta (sem telefone nem endereço). */
+function motivoDoErro(error: unknown): string {
+  const e = error as { message?: unknown; code?: unknown } | null
+  const msg = typeof e?.message === 'string' ? e.message : String(error ?? 'sem detalhe')
+  const cod = typeof e?.code === 'string' ? ` (${e.code})` : ''
+  return (msg + cod).slice(0, 300)
+}
+
+/**
+ * Aviso alto quando a conta não responde: uma linha por pedido, com marca fácil de achar nos
+ * registros. O envio segue normalmente.
+ */
+export function avisoDeCotaIndisponivel(escrever: (linha: string) => void = console.error) {
+  let avisado = false
+  return (error: unknown) => {
+    if (avisado) return
+    avisado = true
+    escrever(`[smsos-alerta] ALERTA cota indisponível: ${motivoDoErro(error)}`)
+  }
+}

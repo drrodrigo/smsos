@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  destinoDoEnvio, LIMITES_DO_ALERTA, origemDoPedido, podeMandarAlerta, regrasDoAlerta, sha256hex,
+  avisoDeCotaIndisponivel, destinoDoEnvio, LIMITES_DO_ALERTA, origemDoPedido, podeMandarAlerta, regrasDoAlerta, sha256hex,
 } from './cota.ts'
 
 const cab = (h: Record<string, string>) => ({ get: (n: string) => h[n] ?? null })
@@ -56,4 +56,43 @@ test('cota: sem resposta do banco, o SOS SAI (falha aberta)', () => {
   assert.deepEqual(podeMandarAlerta(null, { message: 'function does not exist' }), { pode: true, regra: 'cota_indisponivel' })
   assert.deepEqual(podeMandarAlerta(null, null), { pode: true })
   assert.deepEqual(podeMandarAlerta({ ok: false, erro: 'regras_invalidas' }, null), { pode: true })
+})
+
+test('cota: sem resposta, uma linha de ALERTA por pedido (com marca), e o envio segue', () => {
+  const linhas: string[] = []
+  const avisar = avisoDeCotaIndisponivel((l) => linhas.push(l))
+  const erro = { message: 'function public.guardioes_sms_cota(jsonb, integer) does not exist', code: '42883' }
+  for (let i = 0; i < 3; i++) {
+    const d = podeMandarAlerta(null, erro)
+    assert.equal(d.pode, true)
+    if (d.regra === 'cota_indisponivel') avisar(erro)
+  }
+  assert.equal(linhas.length, 1)
+  assert.match(linhas[0], /^\[smsos-alerta\] ALERTA cota indisponível: /)
+  assert.match(linhas[0], /does not exist \(42883\)$/)
+  // outro pedido, outro aviso
+  const linhas2: string[] = []
+  const avisar2 = avisoDeCotaIndisponivel((l) => linhas2.push(l))
+  avisar2(new Error('fora do ar'))
+  assert.deepEqual(linhas2, ['[smsos-alerta] ALERTA cota indisponível: fora do ar'])
+})
+
+test('cota: o aviso vai para o console.error (não para o warn)', () => {
+  const original = console.error
+  const vistas: unknown[] = []
+  console.error = (...a: unknown[]) => { vistas.push(a.join(' ')) }
+  try {
+    avisoDeCotaIndisponivel()({ message: 'x' })
+  } finally {
+    console.error = original
+  }
+  assert.deepEqual(vistas, ['[smsos-alerta] ALERTA cota indisponível: x'])
+})
+
+test('index.ts usa o aviso alto, uma vez por pedido', async () => {
+  const { readFileSync } = await import('node:fs')
+  const src = readFileSync(new URL('./index.ts', import.meta.url), 'utf8')
+  assert.match(src, /const avisarCota = avisoDeCotaIndisponivel\(\)\n  for \(const e of lista\)/)
+  assert.match(src, /if \(decisao\.regra === 'cota_indisponivel'\) avisarCota\(cota\.error\)/)
+  assert.doesNotMatch(src, /console\.warn/)
 })
