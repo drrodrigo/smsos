@@ -93,6 +93,12 @@ data class Settings(
     val registrado: Boolean = false,
     /** Token do FCM deste aparelho (push). Vai no cadastro para o servidor saber onde avisar. */
     val tokenPush: String = "",
+    /**
+     * A "prova do número" (19/12/2026, P1 da OS 268): o recibo que o servidor entrega quando o código de
+     * SMS confere (guardioes-otp ou o restaurar do backup). Sem ela o servidor não aceita o backup.
+     * NÃO vai dentro do backup (Backup.salvar tira) e é presa ao userPhone: trocou o número, confirma de novo.
+     */
+    val provaDoNumero: String = "",
 )
 
 enum class DeliveryStatus { PENDING, SENT, FAILED }

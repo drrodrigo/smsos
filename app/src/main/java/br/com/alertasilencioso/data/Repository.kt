@@ -78,7 +78,7 @@ object Repository {
      * Aplica um backup restaurado da nuvem: traz guardiões, lugares e ajustes, mas MANTÉM o que é
      * deste aparelho (id, token de push, flags de cadastro) e NÃO mexe no histórico local.
      */
-    fun restaurarBackup(dadosJson: String) = update { cur ->
+    fun restaurarBackup(dadosJson: String, prova: String?) = update { cur ->
         val bk = runCatching { StateJson.decode(dadosJson) }.getOrNull() ?: return@update cur
         cur.copy(
             alwaysContacts = bk.alwaysContacts,
@@ -89,6 +89,7 @@ object Repository {
                 registroVisto = true,
                 registrado = cur.settings.registrado,
                 numeroVerificado = true,
+                provaDoNumero = prova.orEmpty(),
                 onboardingDone = cur.settings.onboardingDone,
             ),
         )
