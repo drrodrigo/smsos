@@ -4,6 +4,13 @@
 // Esta função (no BipeChat) recebe o alerta do app, confere a chave do app (por HASH),
 // e manda cada SMS pela bipe-sms usando a service role, como projeto "smsos".
 // Os limites do projeto "smsos" (sms.limites) protegem o pacote mesmo se a chave vazar.
+//
+// 19/12/2026 (P1 da OS 268): a chave do app é pública (viaja no aplicativo). Antes de CADA SMS passa
+// agora pela cota (cota.ts): por número que recebe e por origem. Passou do limite: aquele número volta
+// com erro 'limite' e os outros seguem. Se a cota não responder, o SMS sai (o SOS nunca para por ela).
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { origemDoPedido, podeMandarAlerta, regrasDoAlerta } from './cota.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -68,10 +75,26 @@ Deno.serve(async (req) => {
   if (lista.length === 0) return json({ erro: 'sem_envios' }, 400)
   if (lista.length > MAX_POR_CHAMADA) return json({ erro: 'muitos_envios', max: MAX_POR_CHAMADA }, 400)
 
+  const supabase = createClient(SUPABASE_URL, SERVICE_ROLE)
+  const origem = origemDoPedido(req.headers)
   const resultados: unknown[] = []
   for (const e of lista) {
     if (!e?.telefone || !e?.texto) {
       resultados.push({ telefone: e?.telefone ?? null, ok: false, erro: 'dados_incompletos' })
+      continue
+    }
+    let cota: { data: unknown; error: unknown }
+    try {
+      cota = await supabase.rpc('guardioes_sms_cota', {
+        p_regras: await regrasDoAlerta(String(e.telefone), origem), p_quantidade: 1,
+      })
+    } catch (err) {
+      cota = { data: null, error: err }
+    }
+    const decisao = podeMandarAlerta(cota.data, cota.error)
+    if (decisao.regra === 'cota_indisponivel') console.warn('smsos-alerta: cota sem resposta, SMS segue')
+    if (!decisao.pode) {
+      resultados.push({ telefone: e.telefone, ok: false, erro: 'limite', regra: decisao.regra })
       continue
     }
     resultados.push(await mandarUm(String(e.telefone), String(e.texto)))
