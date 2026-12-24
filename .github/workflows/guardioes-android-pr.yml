@@ -33,3 +33,6 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest :relogio:testDebugUnitTest --no-daemon --stacktrace
       - name: Compilar
         run: ./gradlew :app:assembleDebug :relogio:assembleDebug --no-daemon --stacktrace
+      # O pacote da loja também tem de montar. Sem segredos: sai sem assinatura e sem chave, e não é guardado.
+      - name: Compilar o pacote da loja (sem assinar)
+        run: ./gradlew :app:bundleRelease :relogio:bundleRelease --no-daemon --stacktrace
