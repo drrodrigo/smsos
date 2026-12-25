@@ -17,7 +17,8 @@ object Otp {
     private const val TAG = "Otp"
     private const val TIMEOUT_MS = 15_000
 
-    data class Resultado(val ok: Boolean, val erro: String?)
+    /** `prova`: o recibo do número que o servidor entrega quando o código confere (vai no backup). */
+    data class Resultado(val ok: Boolean, val erro: String?, val prova: String? = null)
 
     fun configurado(): Boolean = BuildConfig.GATEWAY_URL.isNotBlank() && BuildConfig.GATEWAY_KEY.isNotBlank()
 
@@ -63,6 +64,7 @@ object Otp {
                 .put("codigo", codigo.trim()),
         ) ?: return@withContext Resultado(false, "sem_conexao")
         val o = runCatching { JSONObject(txt) }.getOrNull() ?: return@withContext Resultado(false, "falhou")
-        Resultado(o.optBoolean("ok", false), o.optString("erro").ifBlank { null })
+        val prova = if (o.isNull("prova")) null else o.optString("prova").ifBlank { null }
+        Resultado(o.optBoolean("ok", false), o.optString("erro").ifBlank { null }, prova)
     }
 }

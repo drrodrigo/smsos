@@ -69,7 +69,8 @@ private fun ConfirmarNumeroCard(settings: Settings) {
     val numeroOk = PhoneNumbers.isPlausible(numero)
     SectionCard("Confirmar seu número") {
         when {
-            settings.numeroVerificado ->
+            // Sem a prova (confirmou antes de 19/12), pede o código de novo: é ela que deixa salvar o backup.
+            settings.numeroVerificado && settings.provaDoNumero.isNotBlank() ->
                 Text("✓ Número confirmado: ${PhoneNumbers.format(settings.userPhone)}", color = StatusColors.ok)
             !enviado -> {
                 if (settings.userPhone.isBlank()) {
@@ -120,7 +121,7 @@ private fun ConfirmarNumeroCard(settings: Settings) {
                             ocupado = false
                             when {
                                 r.ok -> {
-                                    Repository.updateSettings { it.copy(numeroVerificado = true) }
+                                    Repository.updateSettings { it.copy(numeroVerificado = true, provaDoNumero = r.prova.orEmpty()) }
                                     context.toast("Número confirmado ✓")
                                 }
                                 r.erro == "expirado" -> context.toast("O código expirou. Envie outro.")

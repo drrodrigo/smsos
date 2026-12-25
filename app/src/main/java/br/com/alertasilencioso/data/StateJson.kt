@@ -55,6 +55,7 @@ internal object StateJson {
         put("registroVisto", s.registroVisto)
         put("registrado", s.registrado)
         put("tokenPush", s.tokenPush)
+        put("provaDoNumero", s.provaDoNumero)
     }
 
     private fun decodeSettings(o: JSONObject): Settings {
@@ -83,6 +84,7 @@ internal object StateJson {
             registroVisto = o.optBoolean("registroVisto", d.registroVisto),
             registrado = o.optBoolean("registrado", d.registrado),
             tokenPush = o.optString("tokenPush", d.tokenPush),
+            provaDoNumero = o.optString("provaDoNumero", d.provaDoNumero),
         )
     }
 

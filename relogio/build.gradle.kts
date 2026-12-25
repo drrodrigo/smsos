@@ -30,8 +30,8 @@ android {
         // Wear OS 3 em diante (Galaxy Watch 4, 5, 6, 7, Ultra e os outros relógios Wear OS).
         minSdk = 30
         targetSdk = 36
-        versionCode = 100065
-        versionName = "0.36.3-relogio"
+        versionCode = 100066
+        versionName = "0.36.4-relogio"
 
         manifestPlaceholders["appLabel"] = "GuardiõesSOS"
     }

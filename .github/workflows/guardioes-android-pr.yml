@@ -1,0 +1,38 @@
+name: testes do Android em PR
+
+# Compila e roda os testes de um PR do app, sem segredos e sem gerar APK para distribuir.
+on:
+  pull_request:
+    paths: ['app/**', 'relogio/**', '*.gradle.kts', 'gradle/**', '.github/workflows/guardioes-android-pr.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: SDK do Android 37
+        run: |
+          set -e
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" | tail -2
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Testes (celular e relógio)
+        run: ./gradlew :app:testDebugUnitTest :relogio:testDebugUnitTest --no-daemon --stacktrace
+      - name: Compilar
+        run: ./gradlew :app:assembleDebug :relogio:assembleDebug --no-daemon --stacktrace
+      # O pacote da loja também tem de montar. Sem segredos: sai sem assinatura e sem chave, e não é guardado.
+      - name: Compilar o pacote da loja (sem assinar)
+        run: ./gradlew :app:bundleRelease :relogio:bundleRelease --no-daemon --stacktrace

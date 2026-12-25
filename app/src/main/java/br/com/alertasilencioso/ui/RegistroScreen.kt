@@ -46,16 +46,12 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun RegistroScreen(settings: Settings, onDone: () -> Unit) {
-    val context = LocalContext.current
-    val escopo = rememberCoroutineScope()
     var nome by remember { mutableStateOf(settings.userName) }
     var fone by remember { mutableStateOf(settings.userPhone) }
     val foneCanon = PhoneNumbers.normalize(fone)
     val foneOk = PhoneNumbers.isPlausible(foneCanon)
     val aviso = PhoneNumbers.formatWarning(foneCanon)
-    var checando by remember { mutableStateOf(false) }
     var mostrarRestore by remember { mutableStateOf(false) }
-    var resumoRestore by remember { mutableStateOf<String?>(null) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -117,25 +113,18 @@ fun RegistroScreen(settings: Settings, onDone: () -> Unit) {
             if (nome.isNotBlank()) Repository.updateSettings { it.copy(userName = nome.trim()) }
             onDone()
         }) { Text("Pular por enquanto") }
+        // 19/12/2026 (P1 da OS 268): o servidor não diz mais, sem o código, se o número tem conta.
+        // Então vai direto para o código de SMS; o "restaurar" é quem diz se havia dados.
         TextButton(
-            enabled = foneOk && !checando,
-            onClick = {
-                checando = true
-                escopo.launch {
-                    val t = Backup.tem(foneCanon)
-                    checando = false
-                    if (t.existe) { resumoRestore = t.resumo; mostrarRestore = true }
-                    else context.toast("Não achamos uma conta com esse número.")
-                }
-            },
-        ) { Text(if (checando) "Procurando..." else "Já usei antes? Restaurar meus dados") }
+            enabled = foneOk,
+            onClick = { mostrarRestore = true },
+        ) { Text("Já usei antes? Restaurar meus dados") }
         HelpText("Usamos seus dados só pra criar sua conta e te avisar — nada de spam. Política de privacidade em guardioessos.com.br/privacidade.")
     }
 
     if (mostrarRestore) {
         RestaurarDialog(
             telefone = foneCanon,
-            resumo = resumoRestore,
             onDismiss = { mostrarRestore = false },
             onRestaurado = { mostrarRestore = false; onDone() },
         )
@@ -144,20 +133,25 @@ fun RegistroScreen(settings: Settings, onDone: () -> Unit) {
 
 /** Confirma o número por OTP e, se der certo, restaura os guardiões/lugares/ajustes da nuvem. */
 @Composable
-private fun RestaurarDialog(telefone: String, resumo: String?, onDismiss: () -> Unit, onRestaurado: () -> Unit) {
+private fun RestaurarDialog(telefone: String, onDismiss: () -> Unit, onRestaurado: () -> Unit) {
     val context = LocalContext.current
     val escopo = rememberCoroutineScope()
     var enviado by remember { mutableStateOf(false) }
     var codigo by remember { mutableStateOf("") }
     var ocupado by remember { mutableStateOf(false) }
+    var conferir by remember { mutableStateOf(false) }
+    if (conferir) {
+        ConferirGuardioesDialog(onConferido = onRestaurado)
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Restaurar sua conta") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Achamos uma conta no ${PhoneNumbers.format(telefone)}${resumo?.let { " ($it)" } ?: ""}.")
+                Text("Vamos procurar a sua conta no ${PhoneNumbers.format(telefone)}.")
                 if (!enviado) {
-                    HelpText("Para restaurar com segurança, confirme que o número é seu: mandamos um código por SMS.")
+                    HelpText("Para procurar com segurança, confirme que o número é seu: mandamos um código por SMS.")
                 } else {
                     OutlinedTextField(
                         value = codigo,
@@ -189,15 +183,18 @@ private fun RestaurarDialog(telefone: String, resumo: String?, onDismiss: () -> 
                         ocupado = false
                         when {
                             r.ok && r.dados != null -> {
-                                Repository.restaurarBackup(r.dados)
+                                Repository.restaurarBackup(r.dados, telefone, r.prova)
                                 context.toast("Conta restaurada ✓")
-                                onRestaurado()
+                                conferir = true
                             }
                             r.ok -> {
                                 Repository.updateSettings {
-                                    it.copy(userPhone = PhoneNumbers.normalize(telefone), registroVisto = true, numeroVerificado = true)
+                                    it.copy(
+                                        userPhone = PhoneNumbers.normalize(telefone), registroVisto = true,
+                                        numeroVerificado = true, provaDoNumero = r.prova.orEmpty(),
+                                    )
                                 }
-                                context.toast("Número confirmado.")
+                                context.toast("Número confirmado. Não havia dados guardados.")
                                 onRestaurado()
                             }
                             r.erro == "codigo_incorreto" -> context.toast("Código incorreto.")
@@ -209,5 +206,31 @@ private fun RestaurarDialog(telefone: String, resumo: String?, onDismiss: () -> 
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+/** Depois de restaurar: a pessoa confere quem vai receber o alerta dela. */
+@Composable
+private fun ConferirGuardioesDialog(onConferido: () -> Unit) {
+    val estado = Repository.state.value
+    val guardioes = (estado.alwaysContacts + estado.places.flatMap { it.contacts })
+        .distinctBy { it.phone }
+    AlertDialog(
+        onDismissRequest = onConferido,
+        title = { Text("Confira seus guardiões") },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (guardioes.isEmpty()) {
+                    Text("Nenhum guardião veio nos dados guardados.")
+                } else {
+                    Text("Estas pessoas vão receber o seu alerta. Se não conhecer alguma, apague.")
+                    guardioes.forEach { Text("${it.name}: ${PhoneNumbers.format(it.phone)}") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onConferido) { Text("Conferi") } },
     )
 }
