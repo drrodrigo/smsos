@@ -11,7 +11,9 @@ name: fábrica do Android (APK de teste)
 #                                  com sirene (push) — o resto funciona.
 #
 # O APK sai como "Artifact" da execução (Actions > a execução > Artifacts). Ele carrega a chave do
-# app, como o da Play: os limites de sms.limites protegem o pacote mesmo se ela vazar.
+# app e este repositório é PÚBLICO, por isso o artefato é sempre fechado com senha (7z, AES-256,
+# nomes escondidos). A senha é o segredo GUARDIOES_APK_SENHA (20 caracteres ou mais). SEM a senha o
+# APK é montado INERTE (sem a chave): nunca sai um APK com a chave aberto.
 #
 # 18/11: o SDK do compileSdk 37 se chama "platforms;android-37.0" no repositório do Google (o nome
 # "android-37" não existe — era por isso que a fábrica falhava em 06/11).
@@ -22,7 +24,7 @@ name: fábrica do Android (APK de teste)
 # ADB pelo Wi-Fi do relógio: docs/relogio-sos.md).
 on:
   push:
-    branches: [feat/captura-sos]
+    branches: [feat/captura-sos, 'apk-teste/**']
   workflow_dispatch:
 
 concurrency:
@@ -33,6 +35,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -55,7 +59,9 @@ jobs:
         env:
           CHAVE_ANDROID: ${{ secrets.GUARDIOES_GATEWAY_KEY_ANDROID }}
           CHAVE_GERAL: ${{ secrets.GUARDIOES_GATEWAY_KEY }}
+          SENHA: ${{ secrets.GUARDIOES_APK_SENHA }}
         run: |
+          if [ "${#SENHA}" -lt 20 ]; then echo "::warning::Sem GUARDIOES_APK_SENHA (20+ caracteres): o APK sai INERTE (sem a chave)."; exit 0; fi
           CHAVE="${CHAVE_ANDROID:-$CHAVE_GERAL}"
           if [ -z "$CHAVE" ]; then echo "::warning::Sem chave: o APK sai INERTE (não envia)."; exit 0; fi
           H=$(printf '%s' "$CHAVE" | sha256sum | cut -d' ' -f1)
@@ -91,10 +97,23 @@ jobs:
           echo "versao=$V" >> "$GITHUB_OUTPUT"
           echo "### APK de teste v$V pronto (celular + relógio)" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Fechar com senha
+        env:
+          SENHA: ${{ secrets.GUARDIOES_APK_SENHA }}
+          V: ${{ steps.nome.outputs.versao }}
+        run: |
+          set -e
+          mkdir -p fechado
+          if [ -f gateway.properties ]; then
+            7z a -t7z -mhe=on -p"$SENHA" "fechado/GuardioesSOS-teste-v$V.7z" ./saida/*.apk >/dev/null
+          else
+            cp saida/*.apk fechado/
+          fi
+
       - name: Guardar o APK (Artifact)
         uses: actions/upload-artifact@v4
         with:
           name: GuardioesSOS-teste-v${{ steps.nome.outputs.versao }}
-          path: saida/*.apk
-          retention-days: 30
+          path: fechado/*
+          retention-days: 7
           if-no-files-found: error

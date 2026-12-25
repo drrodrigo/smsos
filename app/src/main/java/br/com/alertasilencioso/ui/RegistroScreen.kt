@@ -139,6 +139,11 @@ private fun RestaurarDialog(telefone: String, onDismiss: () -> Unit, onRestaurad
     var enviado by remember { mutableStateOf(false) }
     var codigo by remember { mutableStateOf("") }
     var ocupado by remember { mutableStateOf(false) }
+    var conferir by remember { mutableStateOf(false) }
+    if (conferir) {
+        ConferirGuardioesDialog(onConferido = onRestaurado)
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Restaurar sua conta") },
@@ -178,9 +183,9 @@ private fun RestaurarDialog(telefone: String, onDismiss: () -> Unit, onRestaurad
                         ocupado = false
                         when {
                             r.ok && r.dados != null -> {
-                                Repository.restaurarBackup(r.dados, r.prova)
+                                Repository.restaurarBackup(r.dados, telefone, r.prova)
                                 context.toast("Conta restaurada ✓")
-                                onRestaurado()
+                                conferir = true
                             }
                             r.ok -> {
                                 Repository.updateSettings {
@@ -201,5 +206,31 @@ private fun RestaurarDialog(telefone: String, onDismiss: () -> Unit, onRestaurad
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+/** Depois de restaurar: a pessoa confere quem vai receber o alerta dela. */
+@Composable
+private fun ConferirGuardioesDialog(onConferido: () -> Unit) {
+    val estado = Repository.state.value
+    val guardioes = (estado.alwaysContacts + estado.places.flatMap { it.contacts })
+        .distinctBy { it.phone }
+    AlertDialog(
+        onDismissRequest = onConferido,
+        title = { Text("Confira seus guardiões") },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (guardioes.isEmpty()) {
+                    Text("Nenhum guardião veio nos dados guardados.")
+                } else {
+                    Text("Estas pessoas vão receber o seu alerta. Se não conhecer alguma, apague.")
+                    guardioes.forEach { Text("${it.name}: ${PhoneNumbers.format(it.phone)}") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onConferido) { Text("Conferi") } },
     )
 }
