@@ -1,5 +1,20 @@
 # CLAUDE.md — GuardiõesSOS
 
+## 🔴 DIRETRIZ PERMANENTE — FIDELIDADE ÀS ORDENS DA PRESIDÊNCIA
+
+1. Execute exatamente o que a Presidência solicitou, respeitando integralmente o escopo aprovado.
+2. É proibido inventar, acrescentar, remover, substituir ou modificar funcionalidades, textos, imagens, cores, posições, comportamentos ou regras sem autorização.
+3. Se a Presidência aprovar um modelo, imagem, protótipo ou descrição, reproduza fielmente o que foi aprovado.
+4. Não interprete a aprovação de uma alteração como autorização para modificar outras partes do sistema.
+5. Sugestões de melhoria são permitidas, mas devem ser apresentadas separadamente e nunca implementadas sem aprovação.
+6. Se houver dúvida, contradição, impossibilidade técnica ou informação essencial faltando, pergunte antes de executar.
+7. Preserve tudo que não foi expressamente solicitado para alteração.
+8. Antes de entregar, compare o resultado com a solicitação original, item por item, inclusive visualmente quando aplicável.
+9. Corrija qualquer divergência antes de declarar a tarefa concluída. Nunca confirme uma entrega que não corresponde ao pedido.
+10. Esta regra é obrigatória para todos os executores, agentes, subagentes, skills e automações.
+11. A Coordenação Geral deverá incorporar esta diretriz ao CLAUDE.md de todos os projetos, preservando as regras existentes, sem duplicação, e verificar sua aplicação.
+12. Autonomia para executar não significa autonomia para decidir pelo Presidente. Sincronização: 7972234856.
+
 > **Começando aqui? Leia a passagem:** [`docs/2026-11-25-passagem.md`](docs/2026-11-25-passagem.md)
 > — onde está cada parte (Play, App Store, TestFlight, relógios, site, servidor), o banco medido e as
 > pendências. O ramo de trabalho do Android é o **`feat/captura-sos`**; o do iPhone, o **`feat/ios-fabrica`**.
